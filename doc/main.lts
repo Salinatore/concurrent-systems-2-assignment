@@ -12,20 +12,60 @@ ITERATION[it:R_ITERATION] = (
 	-> barrier2[it]              // everyone has finished writing the new positions
 	-> LEADER_STEP[it]
 ),
-// Only one process (here process 0) advances the virtual time and displays the stage
+// Only one process (here process 0) displays the stage.
+// The other processes move on immediately: the next barrier1 stops anyone
+// from overwriting positions until the leader has finished displaying
 LEADER_STEP[it:R_ITERATION] =
-	if (N == 0) then (update_time[it] -> display[it] -> WAIT[it])
-	else WAIT[it],
-// All the other processes wait here until the leader is done
-WAIT[it:R_ITERATION] = (
-	barrier3[it] -> NEXT[it]
-),
+	if (N == 0) then (display[it] -> NEXT[it])
+	else NEXT[it],
 NEXT[it:R_ITERATION] =
-	if (it == N_ITERATION-1) then END
-	else ITERATION[it+1].
+	if (it == N_ITERATION-1) then FINISHED
+	else ITERATION[it+1],
+// Terminal loop: the process is done, but keeps an action available
+// so that LTSA does not report a (false) deadlock
+FINISHED = (finished[N] -> FINISHED).
 
-// barrier1, barrier2 and barrier3 carry no body index, so all bodies synchronise on them
-// For simplicity, the third barrier appears before the end of the loop, but it could appear
-// before the acceleration update instead.
-// 	This should not make a significant difference, since the leader process's computation is fast.
+// barrier1 and barrier2 carry no body index, so all bodies synchronise on them
+// The third barrier is not needed: display only reads positions, and the next
+// iteration's barrier1 cannot be passed until the leader has finished displaying
 ||SIMULATION = (forall[n:R_PROCESSES] PROCESS(n)).
+
+
+// ---------- Properties ----------
+const LAST_BUT_ONE = N_ITERATION-2
+range R_PREV = 0..LAST_BUT_ONE   // iterations that have a successor
+
+// Process p has finished computing velocity in iteration i (valid until barrier2[i])
+fluent VEL[p:R_PROCESSES][i:R_ITERATION] = <compute_velocity[p][i], barrier2[i]>
+// Process q has written its new positions in iteration i.
+// update_position[q][i] always comes after compute_velocity[q][i], so the
+// terminating action never fires afterwards and the fluent stays true (persistent)
+fluent POS[q:R_PROCESSES][i:R_ITERATION] = <update_position[q][i], compute_velocity[q][i]>
+// The leader has displayed iteration i (persistent, same trick:
+// compute_velocity[0][i] always precedes display[i])
+fluent DISPLAYED[i:R_ITERATION] = <display[i], compute_velocity[0][i]>
+
+// Property 1 - barrier1:
+// no process writes positions (update_position) in iteration i
+// until EVERY process has finished reading the old ones (compute_velocity)
+assert BARRIER1_RESPECTED =
+	forall[i:R_ITERATION] forall[q:R_PROCESSES] forall[p:R_PROCESSES]
+		[](update_position[q][i] -> VEL[p][i])
+
+// Property 2 - barrier2:
+// the leader displays only after EVERY process has written its new positions
+assert BARRIER2_RESPECTED =
+	forall[i:R_ITERATION] forall[q:R_PROCESSES]
+		[](display[i] -> POS[q][i])
+
+// Property 3 - replaces barrier3:
+// no process overwrites positions in iteration i+1
+// before the leader has displayed iteration i
+assert DISPLAY_BEFORE_NEXT_WRITE =
+	forall[i:R_PREV] forall[q:R_PROCESSES]
+		[](update_position[q][i+1] -> DISPLAYED[i])
+
+// The next iteration's reads see all the positions written in this one
+assert NEXT_ITERATION_SEES_ALL_POSITIONS =
+	forall[i:R_PREV] forall[p:R_PROCESSES] forall[q:R_PROCESSES]
+		[](compute_velocity[p][i+1] -> POS[q][i])
