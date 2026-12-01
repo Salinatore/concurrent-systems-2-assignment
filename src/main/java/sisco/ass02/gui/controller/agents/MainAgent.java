@@ -1,5 +1,6 @@
 package sisco.ass02.gui.controller.agents;
 
+import sisco.ass02.gui.view.SimulationView;
 import sisco.ass02.util.Partition;
 import sisco.ass02.model.Body;
 import sisco.ass02.model.geometry.V2d;
@@ -13,14 +14,18 @@ public class MainAgent extends Thread {
 
     private final Model model;
     private final SimulationConfig config;
+    private final SimulationView view;
 
-    public MainAgent(Model model, SimulationConfig config) {
+
+    public MainAgent(Model model, SimulationConfig config, SimulationView view) {
         this.model = model;
         this.config = config;
+        this.view = view;
     }
 
     @Override
     public void run() {
+        double vt = 0;
         var bodies = model.bodies();
 
         var chunks = Partition.chunks(bodies, config.nThreads());
@@ -40,7 +45,8 @@ public class MainAgent extends Thread {
                 executor.invokeAll(velocityTasks);
                 executor.invokeAll(positionTasks);
 
-
+                vt = vt + config.dt();
+                this.view.display(bodies, vt, i);
             }
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();

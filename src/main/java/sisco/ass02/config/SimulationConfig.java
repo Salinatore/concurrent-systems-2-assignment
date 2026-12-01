@@ -12,7 +12,7 @@ public record SimulationConfig(
     public static final int DEFAULT_N_STEPS = 1000;
     public static final double DEFAULT_DT = 0.001;
     public static final boolean DEFAULT_TESTING = false;
-    public static final int DEFAULT_N_BODIES = 1000;
+    public static final int DEFAULT_N_BODIES = 3;
     public static final long DEFAULT_SEED = 42L;
 
     public SimulationConfig {
