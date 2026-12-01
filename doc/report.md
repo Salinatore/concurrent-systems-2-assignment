@@ -67,7 +67,7 @@ The design follows directly from the analysis above: each worker is given exclus
 
 **Task-based version.** Here the same two phases are expressed as two batches of tasks submitted to an `ExecutorService`, using `invokeAll`. Since `invokeAll` only returns once every submitted task has completed, it already provides the same join-before-proceeding guarantee a barrier would — so no separate barrier object is needed; the executor's own blocking semantics play that role implicitly.
 
-**GUI version.** TODO
+**GUI version.** Same task-based workers as above; the only addition is a way to pause, resume, step, or stop the simulation from the Swing window. A `SimulationMonitor` is split into two interfaces: `SimulationCommands` (pause/resume/stop/doStep), used by the view, and `SimulationState` (isStopped/waitIfSuspended), used by `MainAgent`. Before each step the agent calls `waitIfSuspended()`, which blocks while paused and releases on `resume()` or for one iteration on `doStep()`; `stop()` lets the loop exit cleanly. Giving each side only the interface it needs keeps the view and the agent decoupled from each other, talking only through the shared monitor.
 
 ### Performance tests
 
