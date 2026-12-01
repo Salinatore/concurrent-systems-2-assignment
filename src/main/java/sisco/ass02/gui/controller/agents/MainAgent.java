@@ -1,5 +1,6 @@
 package sisco.ass02.gui.controller.agents;
 
+import sisco.ass02.gui.controller.monitor.SimulationState;
 import sisco.ass02.gui.view.SimulationView;
 import sisco.ass02.util.Partition;
 import sisco.ass02.model.Body;
@@ -15,12 +16,13 @@ public class MainAgent extends Thread {
     private final Model model;
     private final SimulationConfig config;
     private final SimulationView view;
+    private final SimulationState monitor;
 
-
-    public MainAgent(Model model, SimulationConfig config, SimulationView view) {
+    public MainAgent(Model model, SimulationConfig config, SimulationView view, SimulationState monitor) {
         this.model = model;
         this.config = config;
         this.view = view;
+        this.monitor = monitor;
     }
 
     @Override
@@ -42,6 +44,9 @@ public class MainAgent extends Thread {
 
         try (ExecutorService executor = Executors.newFixedThreadPool(chunks.size())) {
             for (int i = 0; i < config.nSteps(); i++) {
+                monitor.waitIfSuspended();
+                if (monitor.isStopped()) break;
+
                 executor.invokeAll(velocityTasks);
                 executor.invokeAll(positionTasks);
 
